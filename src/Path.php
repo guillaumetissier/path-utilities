@@ -31,6 +31,42 @@ final class Path
         $this->exceptionOnError = $exceptionOnError;
     }
 
+    /**
+     * Creates a path from a string: same as `new Path($path, $exceptionOnError)`.
+     */
+    public static function of(string $path, bool $exceptionOnError = false): self
+    {
+        return new self($path, $exceptionOnError);
+    }
+
+    /**
+     * Creates a path for the current working directory.
+     *
+     * Unlike the other methods, this one throws whatever the exception mode,
+     * as it has no path to return when the directory cannot be determined.
+     *
+     * @throws \RuntimeException When the current working directory cannot be determined
+     *                           (e.g. it has been deleted)
+     */
+    public static function cwd(bool $exceptionOnError = false): self
+    {
+        $cwd = getcwd();
+
+        if (false === $cwd) {
+            throw new \RuntimeException('The current working directory cannot be determined.');
+        }
+
+        return new self($cwd, $exceptionOnError);
+    }
+
+    /**
+     * Creates a path for the system temporary directory, as given by sys_get_temp_dir().
+     */
+    public static function tempDir(bool $exceptionOnError = false): self
+    {
+        return new self(sys_get_temp_dir(), $exceptionOnError);
+    }
+
     public function withExceptionOnError(bool $exceptionOnError = true): self
     {
         return new self($this->path, $exceptionOnError);

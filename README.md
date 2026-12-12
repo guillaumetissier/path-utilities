@@ -19,6 +19,11 @@ use Guillaumetissier\PathUtilities\Path;
 
 $path = new Path('/path/to/file.txt');
 
+// Named constructors
+$path = Path::of('/path/to/file.txt'); // same as new Path(...)
+$cwd  = Path::cwd();                   // current working directory
+$tmp  = Path::tempDir();               // system temporary directory
+
 // Basic information
 echo $path->basename();  // file.txt
 echo $path->extension(); // txt (lowercased; extension(false) keeps the original case)
@@ -49,6 +54,7 @@ echo $times->modification()->format('Y-m-d H:i:s');
 
 ## Features
 
+* Named constructors (`Path::of`, `Path::cwd`, `Path::tempDir`)
 * Path utilities (`basename`, `dirname`, `filename`, `extension`, `parent`)
 * File existence and type checks (`isFile`, `isDir`, `isLink`)
 * File size
