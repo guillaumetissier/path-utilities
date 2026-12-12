@@ -21,7 +21,7 @@ $path = new Path('/path/to/file.txt');
 
 // Basic information
 echo $path->basename();  // file.txt
-echo $path->extension(); // txt
+echo $path->extension(); // txt (lowercased; extension(false) keeps the original case)
 echo $path->dirname();   // /path/to
 
 // Parent directory
