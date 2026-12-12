@@ -35,6 +35,11 @@ $parent = $path->parent();
 // Lexical normalisation (no filesystem access)
 echo Path::of('/path/./to/../file.txt')->normalize(); // /path/file.txt
 
+// Absolute or relative, and relative path between two paths (no filesystem access)
+var_dump($path->isAbsolute());                     // bool(true)
+var_dump($path->isRelative());                     // bool(false)
+echo Path::of('/a/b/c')->relativeTo('/a/d');       // ../b/c
+
 // Check existence and type
 if ($path->exists() && $path->isFile()) {
     echo "File exists!";
@@ -58,7 +63,7 @@ echo $times->modification()->format('Y-m-d H:i:s');
 ## Features
 
 * Named constructors (`Path::of`, `Path::cwd`, `Path::tempDir`)
-* Path utilities (`basename`, `dirname`, `filename`, `extension`, `parent`, `normalize`)
+* Path utilities (`basename`, `dirname`, `filename`, `extension`, `parent`, `normalize`, `isAbsolute`, `isRelative`, `relativeTo`)
 * File existence and type checks (`isFile`, `isDir`, `isLink`)
 * File size
 * Permissions handling via `PathPermissions`

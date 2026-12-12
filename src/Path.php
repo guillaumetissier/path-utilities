@@ -95,7 +95,98 @@ final class Path
      */
     public function normalize(): self
     {
-        return new self(self::normalizePath($this->path, '\\' === DIRECTORY_SEPARATOR), $this->exceptionOnError);
+        return new self(self::normalizePath($this->path, self::isWindows()), $this->exceptionOnError);
+    }
+
+    /**
+     * Tells whether the path is absolute, i.e. does not depend on the current
+     * working directory (or on the current drive on Windows). The path is only
+     * parsed, following the rules of the host operating system.
+     *
+     * On Linux or macOS, a path is absolute when it starts with '/'. On Windows,
+     * it is absolute when it starts with a drive letter followed by a separator
+     * ('C:\a', 'C:/a') or is a UNC path ('\\server\share'); '\a' (root of the
+     * current drive) and 'C:a' (relative to the current directory of drive C:)
+     * are not.
+     */
+    public function isAbsolute(): bool
+    {
+        return self::isAbsolutePath($this->path, self::isWindows());
+    }
+
+    /**
+     * Tells whether the path is relative: the opposite of isAbsolute().
+     * An empty path is relative.
+     */
+    public function isRelative(): bool
+    {
+        return !$this->isAbsolute();
+    }
+
+    /**
+     * Returns the path relative to a base path, without accessing the filesystem:
+     * '/a/b/c' relative to '/a/d' gives '../b/c'. A path relative to itself gives '.'.
+     *
+     * Both paths are normalized first (see normalize()) and are treated as
+     * directories for the base. Symbolic links are not resolved. On Windows,
+     * the comparison ignores case and the result uses '\'.
+     *
+     * @param self|string $base The path to start from
+     *
+     * @throws \InvalidArgumentException When no relative path leads from the base to the path: one is
+     *                                   absolute and the other relative, they are on different drives
+     *                                   or UNC shares, or the base goes further up ('..') than the path
+     */
+    public function relativeTo(self|string $base): self
+    {
+        return new self(self::relativePath($this->path, (string) $base, self::isWindows()), $this->exceptionOnError);
+    }
+
+    private static function isWindows(): bool
+    {
+        return '\\' === DIRECTORY_SEPARATOR;
+    }
+
+    private static function isAbsolutePath(string $path, bool $windows): bool
+    {
+        ['prefix' => $prefix, 'absolute' => $absolute] = self::splitPath($path, $windows);
+
+        if (!$windows) {
+            return $absolute;
+        }
+
+        // A UNC prefix is always absolute; a drive letter is only absolute when followed by a separator.
+        return str_starts_with($prefix, '\\\\') || ('' !== $prefix && $absolute);
+    }
+
+    private static function relativePath(string $path, string $base, bool $windows): string
+    {
+        $target = self::splitPath($path, $windows);
+        $from = self::splitPath($base, $windows);
+
+        $equals = $windows
+            ? static fn (string $a, string $b): bool => 0 === strcasecmp($a, $b)
+            : static fn (string $a, string $b): bool => $a === $b;
+
+        if ($target['absolute'] !== $from['absolute'] || !$equals($target['prefix'], $from['prefix'])) {
+            throw new \InvalidArgumentException(sprintf('No relative path leads from "%s" to "%s".', $base, $path));
+        }
+
+        $common = 0;
+        $max = min(count($target['segments']), count($from['segments']));
+        while ($common < $max && $equals($target['segments'][$common], $from['segments'][$common])) {
+            ++$common;
+        }
+
+        $up = array_slice($from['segments'], $common);
+        if (in_array('..', $up, true)) {
+            // The base goes up into directories whose names are unknown here.
+            throw new \InvalidArgumentException(sprintf('No relative path leads from "%s" to "%s".', $base, $path));
+        }
+
+        $segments = [...array_fill(0, count($up), '..'), ...array_slice($target['segments'], $common)];
+
+        return [] === $segments ? '.' : implode($windows ? '\\' : '/', $segments);
     }
 
     private static function normalizePath(string $path, bool $windows): string
@@ -104,6 +195,27 @@ final class Path
             return '';
         }
 
+        ['prefix' => $prefix, 'absolute' => $absolute, 'segments' => $segments] = self::splitPath($path, $windows);
+
+        $separator = $windows ? '\\' : '/';
+        $body = implode($separator, $segments);
+
+        if ($absolute) {
+            // A UNC root has no trailing separator; '/' and 'C:\' keep theirs.
+            return str_starts_with($prefix, '\\\\') && '' === $body ? $prefix : $prefix.$separator.$body;
+        }
+
+        return $prefix.('' === $body && '' === $prefix ? '.' : $body);
+    }
+
+    /**
+     * Splits a path into its prefix (drive letter or UNC root, Windows only), whether
+     * it starts at a root, and its segments with '.' and '..' resolved.
+     *
+     * @return array{prefix: string, absolute: bool, segments: list<string>}
+     */
+    private static function splitPath(string $path, bool $windows): array
+    {
         $separator = $windows ? '\\' : '/';
         $prefix = '';
 
@@ -138,14 +250,7 @@ final class Path
             }
         }
 
-        $body = implode($separator, $segments);
-
-        if ($absolute) {
-            // A UNC root has no trailing separator; '/' and 'C:\' keep theirs.
-            return str_starts_with($prefix, '\\\\') && '' === $body ? $prefix : $prefix.$separator.$body;
-        }
-
-        return $prefix.('' === $body && '' === $prefix ? '.' : $body);
+        return ['prefix' => $prefix, 'absolute' => $absolute, 'segments' => $segments];
     }
 
     public function dirname(): string
