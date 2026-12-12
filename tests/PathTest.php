@@ -83,6 +83,30 @@ final class PathTest extends TestCase
         ];
     }
 
+    #[DataProvider('dataSize')]
+    public function testSize(string $path, bool $exceptionOnError, ?int $expected, bool $expectException): void
+    {
+        $path = new Path(str_replace('{tmp}', $this->tmpDir, $path), $exceptionOnError);
+
+        if ($expectException) {
+            $this->expectException(\RuntimeException::class);
+        }
+
+        $this->assertSame($expected, $path->size());
+    }
+
+    public static function dataSize(): array
+    {
+        return [
+            'file' => ['{tmp}/file.txt', false, 5, false],
+            'file, exception mode' => ['{tmp}/file.txt', true, 5, false],
+            'directory' => ['{tmp}/subdir', false, null, false],
+            'directory, exception mode' => ['{tmp}/subdir', true, null, true],
+            'missing path' => ['{tmp}/missing.txt', false, null, false],
+            'missing path, exception mode' => ['{tmp}/missing.txt', true, null, true],
+        ];
+    }
+
     public function testParent(): void
     {
         $path = new Path($this->tmpDir.'/file.txt');
