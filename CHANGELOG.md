@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the analysis passes
 
 ### Changed
+- Tests rewritten to one `test<Method>` per public method, each with its `data<Method>` data provider; the
+  exception mode and missing paths are now data provider cases, and symbolic links are covered
+  (skipped where they cannot be created)
 - Documented, in the README and the `Path` class docblock, that path parsing (`dirname()`,
   `basename()`, `filename()`, `extension()`, `parent()`) follows the rules of the host
   operating system: `\`, drive letters and UNC paths are only recognised on Windows.
