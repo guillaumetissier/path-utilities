@@ -45,14 +45,35 @@ final class Path
         return pathinfo($this->path, PATHINFO_BASENAME);
     }
 
+    /**
+     * Returns the basename without its extension.
+     *
+     * A leading dot does not start an extension: '.bashrc' gives '.bashrc',
+     * '.bashrc.bak' gives '.bashrc', and '.' or '..' are returned unchanged.
+     */
     public function filename(): string
     {
-        return pathinfo($this->path, PATHINFO_FILENAME);
+        return $this->hasExtension() ? pathinfo($this->path, PATHINFO_FILENAME) : $this->basename();
     }
 
+    /**
+     * Returns the lowercased extension, or '' when there is none.
+     *
+     * A leading dot does not start an extension: '.bashrc', '.' and '..' have none.
+     */
     public function extension(): string
     {
-        return strtolower(pathinfo($this->path, PATHINFO_EXTENSION));
+        return $this->hasExtension() ? strtolower(pathinfo($this->path, PATHINFO_EXTENSION)) : '';
+    }
+
+    /**
+     * Tells whether the basename has an extension, i.e. a dot that is not
+     * its first character. pathinfo() alone treats the leading dot of a
+     * hidden file ('.bashrc') as the start of an extension.
+     */
+    private function hasExtension(): bool
+    {
+        return str_contains(ltrim($this->basename(), '.'), '.');
     }
 
     /**
