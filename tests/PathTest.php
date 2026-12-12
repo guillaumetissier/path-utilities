@@ -76,6 +76,8 @@ final class PathTest extends TestCase
             'resolvable path, exception mode' => ['/../path_test/file.txt', true, '/file.txt', false],
             'missing path' => ['/missing.txt', false, null, false],
             'missing path, exception mode' => ['/missing.txt', true, null, true],
+            'path with null byte' => ["/file\0.txt", false, null, false],
+            'path with null byte, exception mode' => ["/file\0.txt", true, null, true],
         ];
     }
 
