@@ -271,6 +271,128 @@ final class PathTest extends TestCase
         ];
     }
 
+    #[DataProvider('dataIsAbsolute')]
+    public function testIsAbsolute(string $os, string $path, bool $expected): void
+    {
+        // Parsing follows the host operating system: each case only runs on its own.
+        if (('Windows' === $os) !== ('Windows' === PHP_OS_FAMILY)) {
+            $this->markTestSkipped("This case only applies on $os.");
+        }
+
+        $this->assertSame($expected, (new Path($path))->isAbsolute());
+    }
+
+    /**
+     * @return array<string, array{string, string, bool}>
+     */
+    public static function dataIsAbsolute(): array
+    {
+        return [
+            'absolute' => ['Unix', '/a/b', true],
+            'root' => ['Unix', '/', true],
+            'absolute with parent reference' => ['Unix', '/../a', true],
+            'relative' => ['Unix', 'a/b', false],
+            'relative, current reference' => ['Unix', './a', false],
+            'relative, parent reference' => ['Unix', '../a', false],
+            'backslash is not a separator' => ['Unix', '\\a', false],
+            'windows drive is not special' => ['Unix', 'C:/a', false],
+            'empty path' => ['Unix', '', false],
+            'drive, backslash' => ['Windows', 'C:\\a', true],
+            'drive, slash' => ['Windows', 'C:/a', true],
+            'drive root' => ['Windows', 'C:\\', true],
+            'UNC path' => ['Windows', '\\\\server\\share\\a', true],
+            'UNC root' => ['Windows', '\\\\server\\share', true],
+            'root of current drive' => ['Windows', '\\a', false],
+            'drive-relative' => ['Windows', 'C:a', false],
+            'relative, Windows' => ['Windows', 'a\\b', false],
+            'empty path, Windows' => ['Windows', '', false],
+        ];
+    }
+
+    #[DataProvider('dataIsRelative')]
+    public function testIsRelative(string $os, string $path, bool $expected): void
+    {
+        if (('Windows' === $os) !== ('Windows' === PHP_OS_FAMILY)) {
+            $this->markTestSkipped("This case only applies on $os.");
+        }
+
+        $this->assertSame($expected, (new Path($path))->isRelative());
+    }
+
+    /**
+     * @return array<string, array{string, string, bool}>
+     */
+    public static function dataIsRelative(): array
+    {
+        return [
+            'relative' => ['Unix', 'a/b', true],
+            'relative, parent reference' => ['Unix', '../a', true],
+            'absolute' => ['Unix', '/a/b', false],
+            'root' => ['Unix', '/', false],
+            'empty path' => ['Unix', '', true],
+            'relative, Windows' => ['Windows', 'a\\b', true],
+            'root of current drive' => ['Windows', '\\a', true],
+            'drive-relative' => ['Windows', 'C:a', true],
+            'drive' => ['Windows', 'C:\\a', false],
+            'UNC path' => ['Windows', '\\\\server\\share\\a', false],
+        ];
+    }
+
+    #[DataProvider('dataRelativeTo')]
+    public function testRelativeTo(string $os, string $path, string $base, bool $baseAsPath, bool $exceptionOnError, ?string $expected): void
+    {
+        if (('Windows' === $os) !== ('Windows' === PHP_OS_FAMILY)) {
+            $this->markTestSkipped("This case only applies on $os.");
+        }
+
+        if (null === $expected) {
+            $this->expectException(\InvalidArgumentException::class);
+        }
+
+        $relative = (new Path($path, $exceptionOnError))->relativeTo($baseAsPath ? new Path($base) : $base);
+
+        $this->assertSame($expected, (string) $relative);
+
+        // The result keeps the exception mode of the path: it does not exist here, so size() fails.
+        if ($exceptionOnError) {
+            $this->expectException(\RuntimeException::class);
+        }
+
+        $this->assertNull($relative->size());
+    }
+
+    /**
+     * @return array<string, array{string, string, string, bool, bool, ?string}>
+     */
+    public static function dataRelativeTo(): array
+    {
+        return [
+            'sibling directory' => ['Unix', '/a/b/c', '/a/d', false, false, '../b/c'],
+            'sibling directory, base as Path' => ['Unix', '/a/b/c', '/a/d', true, false, '../b/c'],
+            'sibling directory, exception mode' => ['Unix', '/a/b/c', '/a/d', false, true, '../b/c'],
+            'descendant' => ['Unix', '/a/b/c', '/a', false, false, 'b/c'],
+            'ancestor' => ['Unix', '/a', '/a/b/c', false, false, '../..'],
+            'same path' => ['Unix', '/a/b', '/a/b', false, false, '.'],
+            'from root' => ['Unix', '/a/b', '/', false, false, 'a/b'],
+            'to root' => ['Unix', '/', '/a/b', false, false, '../..'],
+            'paths are normalized' => ['Unix', '/a/./b/../c/', '/a//d/', false, false, '../c'],
+            'case matters' => ['Unix', '/a/B', '/a/b', false, false, '../B'],
+            'relative paths' => ['Unix', 'a/b', 'a/c', false, false, '../b'],
+            'relative path above base' => ['Unix', '../x', 'a', false, false, '../../x'],
+            'relative to current directory' => ['Unix', 'a/b', '.', false, false, 'a/b'],
+            'absolute and relative' => ['Unix', '/a', 'a', false, false, null],
+            'relative and absolute' => ['Unix', 'a', '/a', false, false, null],
+            'base goes further up' => ['Unix', 'x', '../b', false, false, null],
+            'drive' => ['Windows', 'C:\\a\\b\\c', 'C:\\a\\d', false, false, '..\\b\\c'],
+            'drive, slashes' => ['Windows', 'C:/a/b', 'C:/a', false, false, 'b'],
+            'drive, case is ignored' => ['Windows', 'c:\\A\\b', 'C:\\a', false, false, 'b'],
+            'UNC paths' => ['Windows', '\\\\server\\share\\a', '\\\\server\\share\\b', false, false, '..\\a'],
+            'different drives' => ['Windows', 'C:\\a', 'D:\\a', false, false, null],
+            'different UNC shares' => ['Windows', '\\\\server\\one\\a', '\\\\server\\two\\a', false, false, null],
+            'drive and UNC' => ['Windows', 'C:\\a', '\\\\server\\share\\a', false, false, null],
+        ];
+    }
+
     #[DataProvider('dataDirname')]
     public function testDirname(string $path, string $expected): void
     {

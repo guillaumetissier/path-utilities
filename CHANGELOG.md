@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-13
+
+### Added
+- `Path::isAbsolute()` and `Path::isRelative()`, following the rules of the host operating system: on Windows,
+  only a drive letter followed by a separator (`C:\a`) or a UNC path is absolute, not `\a` nor `C:a`
+- `Path::relativeTo($base)`: the path relative to a base path or string, computed without accessing the filesystem
+  (`/a/b/c` relative to `/a/d` gives `../b/c`); throws an `InvalidArgumentException` when no relative path leads
+  from the base to the path (absolute and relative, different drives, base going further up)
+
+### Changed
+- Internal: `normalize()` now shares its path parsing with `isAbsolute()` and `relativeTo()`
+
 ## [1.3.0] - 2026-12-13
 
 ### Added
