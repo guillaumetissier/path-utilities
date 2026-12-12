@@ -71,8 +71,9 @@ final class PathPermissionsTest extends TestCase
 
         $this->assertIsInt($owner);
         $this->assertIsInt($group);
-        $this->assertGreaterThan(0, $owner);
-        $this->assertGreaterThan(0, $group);
+        // IDs can be 0 (root in Docker/CI, or always on Windows): compare with the real values.
+        $this->assertSame(fileowner($this->tmpFile), $owner);
+        $this->assertSame(filegroup($this->tmpFile), $group);
     }
 
     public function testExceptionMode(): void
