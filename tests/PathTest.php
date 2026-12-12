@@ -21,95 +21,144 @@ final class PathTest extends TestCase
             mkdir($this->tmpDir);
         }
         file_put_contents($this->tmpDir.'/file.txt', 'hello');
-        mkdir($this->tmpDir.'/subdir');
+        if (!is_dir($this->tmpDir.'/subdir')) {
+            mkdir($this->tmpDir.'/subdir');
+        }
+        // Symbolic links may be unavailable (e.g. Windows without the privilege): tests using them are skipped.
+        if (!is_link($this->tmpDir.'/link.txt')) {
+            @symlink($this->tmpDir.'/file.txt', $this->tmpDir.'/link.txt');
+        }
     }
 
     protected function tearDown(): void
     {
+        @unlink($this->tmpDir.'/link.txt');
         @unlink($this->tmpDir.'/file.txt');
         @rmdir($this->tmpDir.'/subdir');
         @rmdir($this->tmpDir);
     }
 
-    public function testBasics(): void
+    /**
+     * Replaces the {tmp} placeholder of a data provider path, and skips the
+     * test when the path uses the symbolic link and it could not be created.
+     */
+    private function resolve(string $path): string
     {
-        $path = new Path($this->tmpDir.'/file.txt');
-        $this->assertSame('file.txt', $path->basename());
-        $this->assertSame('file', $path->filename());
-        $this->assertSame('txt', $path->extension());
-        $this->assertSame($this->tmpDir, $path->dirname());
-        $this->assertTrue($path->exists());
-        $this->assertTrue($path->isFile());
-        $this->assertFalse($path->isDir());
-        $this->assertFalse($path->isLink());
-        $this->assertSame(5, $path->size());
+        $path = str_replace('{tmp}', $this->tmpDir, $path);
+
+        if (str_contains($path, 'link.txt') && !is_link($path)) {
+            $this->markTestSkipped('Symbolic links are not available on this system.');
+        }
+
+        return $path;
     }
 
-    public function testDir(): void
+    #[DataProvider('dataWithExceptionOnError')]
+    public function testWithExceptionOnError(?bool $exceptionOnError, bool $expectException): void
     {
-        $path = new Path($this->tmpDir.'/subdir');
-        $this->assertTrue($path->exists());
-        $this->assertFalse($path->isFile());
-        $this->assertTrue($path->isDir());
-        $this->assertSame('subdir', $path->basename());
-        $this->assertSame('subdir', $path->filename());
-        $this->assertSame('', $path->extension());
-    }
+        $original = new Path($this->tmpDir.'/missing.txt');
+        $path = null === $exceptionOnError
+            ? $original->withExceptionOnError()
+            : $original->withExceptionOnError($exceptionOnError);
 
-    #[DataProvider('dataAbsolutePath')]
-    public function testAbsolutePath(string $path, bool $exceptionOnError, ?string $expected, bool $expectException): void
-    {
-        $path = new Path(str_replace('{tmp}', $this->tmpDir, $path), $exceptionOnError);
+        $this->assertNotSame($original, $path);
+        $this->assertSame((string) $original, (string) $path);
 
         if ($expectException) {
             $this->expectException(\RuntimeException::class);
         }
 
-        $abs = $path->absolutePath();
-        $this->assertSame(null === $expected ? null : str_replace('{tmp}', $this->tmpDir, $expected), $abs);
+        $this->assertNull($path->size());
     }
 
     /**
-     * @return array<string, array{string, bool, ?string, bool}>
+     * @return array<string, array{?bool, bool}>
      */
-    public static function dataAbsolutePath(): array
+    public static function dataWithExceptionOnError(): array
     {
         return [
-            'resolvable path' => ['{tmp}/../path_test/file.txt', false, '{tmp}/file.txt', false],
-            'resolvable path, exception mode' => ['{tmp}/../path_test/file.txt', true, '{tmp}/file.txt', false],
-            'missing path' => ['{tmp}/missing.txt', false, null, false],
-            'missing path, exception mode' => ['{tmp}/missing.txt', true, null, true],
-            'path with null byte' => ["{tmp}/file\0.txt", false, null, false],
-            'path with null byte, exception mode' => ["{tmp}/file\0.txt", true, null, true],
-            'empty path' => ['', false, null, false],
-            'empty path, exception mode' => ['', true, null, true],
+            'default argument enables exception mode' => [null, true],
+            'exception mode enabled' => [true, true],
+            'exception mode disabled' => [false, false],
         ];
     }
 
-    #[DataProvider('dataSize')]
-    public function testSize(string $path, bool $exceptionOnError, ?int $expected, bool $expectException): void
+    #[DataProvider('dataParent')]
+    public function testParent(string $path, bool $exceptionOnError, string $expected): void
     {
-        $path = new Path(str_replace('{tmp}', $this->tmpDir, $path), $exceptionOnError);
+        $parent = (new Path($path, $exceptionOnError))->parent();
 
-        if ($expectException) {
+        $this->assertSame($expected, (string) $parent);
+
+        // The parent keeps the exception mode: it is never a regular file, so size() fails.
+        if ($exceptionOnError) {
             $this->expectException(\RuntimeException::class);
         }
 
-        $this->assertSame($expected, $path->size());
+        $this->assertNull($parent->size());
     }
 
     /**
-     * @return array<string, array{string, bool, ?int, bool}>
+     * @return array<string, array{string, bool, string}>
      */
-    public static function dataSize(): array
+    public static function dataParent(): array
     {
         return [
-            'file' => ['{tmp}/file.txt', false, 5, false],
-            'file, exception mode' => ['{tmp}/file.txt', true, 5, false],
-            'directory' => ['{tmp}/subdir', false, null, false],
-            'directory, exception mode' => ['{tmp}/subdir', true, null, true],
-            'missing path' => ['{tmp}/missing.txt', false, null, false],
-            'missing path, exception mode' => ['{tmp}/missing.txt', true, null, true],
+            'file' => ['/a/b/file.txt', false, '/a/b'],
+            'file, exception mode' => ['/a/b/file.txt', true, '/a/b'],
+            'trailing slash' => ['/a/b/', false, '/a'],
+            'relative file' => ['file.txt', false, '.'],
+            'file at root' => ['/file', false, '/'],
+            'root' => ['/', false, '/'],
+            'parent reference is not resolved' => ['/a/b/..', false, '/a/b'],
+        ];
+    }
+
+    #[DataProvider('dataDirname')]
+    public function testDirname(string $path, string $expected): void
+    {
+        $this->assertSame($expected, (new Path($path))->dirname());
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function dataDirname(): array
+    {
+        return [
+            'file' => ['/a/b/file.txt', '/a/b'],
+            'trailing slash' => ['/a/b/', '/a'],
+            'repeated trailing slashes' => ['/a/b//', '/a'],
+            'relative file' => ['file.txt', '.'],
+            'file at root' => ['/file', '/'],
+            'root' => ['/', '/'],
+            'current directory' => ['.', '.'],
+            'parent reference is not resolved' => ['/a/b/..', '/a/b'],
+            'empty path' => ['', ''],
+        ];
+    }
+
+    #[DataProvider('dataBasename')]
+    public function testBasename(string $path, string $expected): void
+    {
+        $this->assertSame($expected, (new Path($path))->basename());
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function dataBasename(): array
+    {
+        return [
+            'file' => ['/a/b/file.txt', 'file.txt'],
+            'trailing slash' => ['/a/b/', 'b'],
+            'repeated trailing slashes' => ['/a/b//', 'b'],
+            'relative file' => ['file.txt', 'file.txt'],
+            'hidden file' => ['/a/.bashrc', '.bashrc'],
+            'no extension' => ['/a/README', 'README'],
+            'root' => ['/', ''],
+            'current directory' => ['.', '.'],
+            'empty path' => ['', ''],
         ];
     }
 
@@ -129,6 +178,7 @@ final class PathTest extends TestCase
             'multiple extensions' => ['/a/archive.tar.gz', 'archive.tar'],
             'no extension' => ['/a/README', 'README'],
             'trailing dot' => ['/a/file.', 'file'],
+            'directory' => ['/a/subdir/', 'subdir'],
             'hidden file' => ['/a/.bashrc', '.bashrc'],
             'hidden file, relative' => ['.bashrc', '.bashrc'],
             'hidden file with extension' => ['/a/.bashrc.bak', '.bashrc'],
@@ -161,6 +211,7 @@ final class PathTest extends TestCase
             'multiple extensions' => ['/a/archive.tar.gz', 'gz'],
             'no extension' => ['/a/README', ''],
             'trailing dot' => ['/a/file.', ''],
+            'directory' => ['/a/subdir/', ''],
             'hidden file' => ['/a/.bashrc', ''],
             'hidden file, relative' => ['.bashrc', ''],
             'hidden file with extension' => ['/a/.bashrc.bak', 'bak'],
@@ -170,26 +221,221 @@ final class PathTest extends TestCase
         ];
     }
 
-    public function testParent(): void
+    #[DataProvider('dataAbsolutePath')]
+    public function testAbsolutePath(string $path, bool $exceptionOnError, ?string $expected, bool $expectException): void
     {
-        $path = new Path($this->tmpDir.'/file.txt');
-        $this->assertSame($this->tmpDir, (string) $path->parent());
+        $path = new Path($this->resolve($path), $exceptionOnError);
+
+        if ($expectException) {
+            $this->expectException(\RuntimeException::class);
+        }
+
+        $this->assertSame(null === $expected ? null : $this->resolve($expected), $path->absolutePath());
     }
 
-    public function testPermissionsObject(): void
+    /**
+     * @return array<string, array{string, bool, ?string, bool}>
+     */
+    public static function dataAbsolutePath(): array
     {
-        $path = new Path($this->tmpDir.'/file.txt');
-        $this->assertInstanceOf(PathPermissions::class, $path->permissions());
+        return [
+            'resolvable path' => ['{tmp}/../path_test/file.txt', false, '{tmp}/file.txt', false],
+            'resolvable path, exception mode' => ['{tmp}/../path_test/file.txt', true, '{tmp}/file.txt', false],
+            'symbolic link is resolved' => ['{tmp}/link.txt', false, '{tmp}/file.txt', false],
+            'missing path' => ['{tmp}/missing.txt', false, null, false],
+            'missing path, exception mode' => ['{tmp}/missing.txt', true, null, true],
+            'path with null byte' => ["{tmp}/file\0.txt", false, null, false],
+            'path with null byte, exception mode' => ["{tmp}/file\0.txt", true, null, true],
+            'empty path' => ['', false, null, false],
+            'empty path, exception mode' => ['', true, null, true],
+        ];
     }
 
-    public function testTimesObject(): void
+    #[DataProvider('dataExists')]
+    public function testExists(string $path, bool $expected): void
     {
-        $path = new Path($this->tmpDir.'/file.txt');
-        $this->assertInstanceOf(PathTimes::class, $path->times());
+        $this->assertSame($expected, (new Path($this->resolve($path)))->exists());
     }
 
-    public function testWithExceptionMode(): void
+    /**
+     * @return array<string, array{string, bool}>
+     */
+    public static function dataExists(): array
     {
-        $this->assertInstanceOf(Path::class, (new Path($this->tmpDir.'/file.txt'))->withExceptionOnError());
+        return [
+            'file' => ['{tmp}/file.txt', true],
+            'directory' => ['{tmp}/subdir', true],
+            'symbolic link' => ['{tmp}/link.txt', true],
+            'missing path' => ['{tmp}/missing.txt', false],
+            'path with null byte' => ["{tmp}/file\0.txt", false],
+            'empty path' => ['', false],
+        ];
+    }
+
+    #[DataProvider('dataIsFile')]
+    public function testIsFile(string $path, bool $expected): void
+    {
+        $this->assertSame($expected, (new Path($this->resolve($path)))->isFile());
+    }
+
+    /**
+     * @return array<string, array{string, bool}>
+     */
+    public static function dataIsFile(): array
+    {
+        return [
+            'file' => ['{tmp}/file.txt', true],
+            'symbolic link to a file' => ['{tmp}/link.txt', true],
+            'directory' => ['{tmp}/subdir', false],
+            'missing path' => ['{tmp}/missing.txt', false],
+            'empty path' => ['', false],
+        ];
+    }
+
+    #[DataProvider('dataIsLink')]
+    public function testIsLink(string $path, bool $expected): void
+    {
+        $this->assertSame($expected, (new Path($this->resolve($path)))->isLink());
+    }
+
+    /**
+     * @return array<string, array{string, bool}>
+     */
+    public static function dataIsLink(): array
+    {
+        return [
+            'symbolic link' => ['{tmp}/link.txt', true],
+            'file' => ['{tmp}/file.txt', false],
+            'directory' => ['{tmp}/subdir', false],
+            'missing path' => ['{tmp}/missing.txt', false],
+            'empty path' => ['', false],
+        ];
+    }
+
+    #[DataProvider('dataIsDir')]
+    public function testIsDir(string $path, bool $expected): void
+    {
+        $this->assertSame($expected, (new Path($this->resolve($path)))->isDir());
+    }
+
+    /**
+     * @return array<string, array{string, bool}>
+     */
+    public static function dataIsDir(): array
+    {
+        return [
+            'directory' => ['{tmp}/subdir', true],
+            'directory with trailing slash' => ['{tmp}/subdir/', true],
+            'file' => ['{tmp}/file.txt', false],
+            'symbolic link to a file' => ['{tmp}/link.txt', false],
+            'missing path' => ['{tmp}/missing.txt', false],
+            'empty path' => ['', false],
+        ];
+    }
+
+    #[DataProvider('dataSize')]
+    public function testSize(string $path, bool $exceptionOnError, ?int $expected, bool $expectException): void
+    {
+        $path = new Path($this->resolve($path), $exceptionOnError);
+
+        if ($expectException) {
+            $this->expectException(\RuntimeException::class);
+        }
+
+        $this->assertSame($expected, $path->size());
+    }
+
+    /**
+     * @return array<string, array{string, bool, ?int, bool}>
+     */
+    public static function dataSize(): array
+    {
+        return [
+            'file' => ['{tmp}/file.txt', false, 5, false],
+            'file, exception mode' => ['{tmp}/file.txt', true, 5, false],
+            'symbolic link to a file' => ['{tmp}/link.txt', false, 5, false],
+            'directory' => ['{tmp}/subdir', false, null, false],
+            'directory, exception mode' => ['{tmp}/subdir', true, null, true],
+            'missing path' => ['{tmp}/missing.txt', false, null, false],
+            'missing path, exception mode' => ['{tmp}/missing.txt', true, null, true],
+        ];
+    }
+
+    #[DataProvider('dataToString')]
+    public function testToString(string $path): void
+    {
+        $this->assertSame($path, (string) new Path($path));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function dataToString(): array
+    {
+        return [
+            'absolute path' => ['/a/b/file.txt'],
+            'relative path' => ['a/../b/./file.txt'],
+            'trailing slash' => ['/a/b/'],
+            'windows path' => ['C:\\dir\\file.txt'],
+            'empty path' => [''],
+        ];
+    }
+
+    #[DataProvider('dataPermissions')]
+    public function testPermissions(string $path, bool $exceptionOnError, bool $expectException): void
+    {
+        $path = $this->resolve($path);
+        $permissions = (new Path($path, $exceptionOnError))->permissions();
+
+        $this->assertInstanceOf(PathPermissions::class, $permissions);
+
+        // The permissions object targets the same path, with the same exception mode.
+        if ($expectException) {
+            $this->expectException(\RuntimeException::class);
+        }
+
+        $this->assertSame(file_exists($path) ? fileperms($path) : null, $permissions->raw());
+    }
+
+    /**
+     * @return array<string, array{string, bool, bool}>
+     */
+    public static function dataPermissions(): array
+    {
+        return [
+            'file' => ['{tmp}/file.txt', false, false],
+            'file, exception mode' => ['{tmp}/file.txt', true, false],
+            'missing path' => ['{tmp}/missing.txt', false, false],
+            'missing path, exception mode' => ['{tmp}/missing.txt', true, true],
+        ];
+    }
+
+    #[DataProvider('dataTimes')]
+    public function testTimes(string $path, bool $exceptionOnError, bool $expectException): void
+    {
+        $path = $this->resolve($path);
+        $times = (new Path($path, $exceptionOnError))->times();
+
+        $this->assertInstanceOf(PathTimes::class, $times);
+
+        // The times object targets the same path, with the same exception mode.
+        if ($expectException) {
+            $this->expectException(\RuntimeException::class);
+        }
+
+        $this->assertSame(file_exists($path) ? filemtime($path) : null, $times->modification()?->getTimestamp());
+    }
+
+    /**
+     * @return array<string, array{string, bool, bool}>
+     */
+    public static function dataTimes(): array
+    {
+        return [
+            'file' => ['{tmp}/file.txt', false, false],
+            'file, exception mode' => ['{tmp}/file.txt', true, false],
+            'missing path' => ['{tmp}/missing.txt', false, false],
+            'missing path, exception mode' => ['{tmp}/missing.txt', true, true],
+        ];
     }
 }
