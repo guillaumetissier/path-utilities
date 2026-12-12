@@ -55,7 +55,11 @@ final class PathPermissions
     }
 
     /**
-     * Returns symbolic permissions (e.g. rwxr-xr--).
+     * Returns symbolic permissions (e.g. rwxr-xr--), as shown by `ls -l`.
+     *
+     * The setuid, setgid and sticky bits replace the matching execute
+     * character: 's' or 't' when execute is also set, 'S' or 'T' otherwise
+     * (e.g. 4755 gives rwsr-xr-x, 1777 gives rwxrwxrwt).
      */
     public function symbolic(): ?string
     {
@@ -63,15 +67,23 @@ final class PathPermissions
             return null;
         }
 
-        $map = [
-            0x0100 => 'r', 0x0080 => 'w', 0x0040 => 'x',
-            0x0020 => 'r', 0x0010 => 'w', 0x0008 => 'x',
-            0x0004 => 'r', 0x0002 => 'w', 0x0001 => 'x',
+        // [read bit, write bit, execute bit, special bit, special char] for owner, group, others.
+        $classes = [
+            [0o400, 0o200, 0o100, 0o4000, 's'],
+            [0o040, 0o020, 0o010, 0o2000, 's'],
+            [0o004, 0o002, 0o001, 0o1000, 't'],
         ];
 
         $result = '';
-        foreach ($map as $bit => $char) {
-            $result .= ($perms & $bit) ? $char : '-';
+        foreach ($classes as [$read, $write, $execute, $special, $specialChar]) {
+            $result .= ($perms & $read) ? 'r' : '-';
+            $result .= ($perms & $write) ? 'w' : '-';
+
+            if ($perms & $special) {
+                $result .= ($perms & $execute) ? $specialChar : strtoupper($specialChar);
+            } else {
+                $result .= ($perms & $execute) ? 'x' : '-';
+            }
         }
 
         return $result;

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Guillaumetissier\PathUtilities\Tests;
 
 use Guillaumetissier\PathUtilities\PathPermissions;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class PathPermissionsTest extends TestCase
@@ -55,11 +56,32 @@ final class PathPermissionsTest extends TestCase
         $this->assertSame('0644', $perm->octal());
     }
 
-    public function testSymbolic(): void
+    #[DataProvider('dataSymbolic')]
+    public function testSymbolic(int $mode, string $expected): void
     {
+        chmod($this->tmpFile, $mode);
+        clearstatcache();
+
         $perm = new PathPermissions($this->tmpFile);
 
-        $this->assertSame('rw-r--r--', $perm->symbolic());
+        $this->assertSame($expected, $perm->symbolic());
+    }
+
+    public static function dataSymbolic(): array
+    {
+        return [
+            '0644' => [0o644, 'rw-r--r--'],
+            '0755' => [0o755, 'rwxr-xr-x'],
+            '0000' => [0o000, '---------'],
+            '0777' => [0o777, 'rwxrwxrwx'],
+            'setuid with execute' => [0o4755, 'rwsr-xr-x'],
+            'setuid without execute' => [0o4644, 'rwSr--r--'],
+            'setgid with execute' => [0o2755, 'rwxr-sr-x'],
+            'setgid without execute' => [0o2745, 'rwxr-Sr-x'],
+            'sticky with execute' => [0o1777, 'rwxrwxrwt'],
+            'sticky without execute' => [0o1776, 'rwxrwxrwT'],
+            'all special bits' => [0o7777, 'rwsrwsrwt'],
+        ];
     }
 
     public function testOwnerAndGroup(): void
