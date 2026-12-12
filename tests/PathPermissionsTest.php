@@ -67,6 +67,9 @@ final class PathPermissionsTest extends TestCase
         $this->assertSame($expected, $perm->symbolic());
     }
 
+    /**
+     * @return array<string, array{int, string}>
+     */
     public static function dataSymbolic(): array
     {
         return [

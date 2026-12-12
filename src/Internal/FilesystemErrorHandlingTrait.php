@@ -23,6 +23,12 @@ trait FilesystemErrorHandlingTrait
      * containing a null byte) is treated as a failure as well: null when
      * exception mode is disabled, RuntimeException when it is enabled.
      *
+     * @template T
+     *
+     * @param callable(): (T|false) $callback
+     *
+     * @return T|null
+     *
      * @throws \RuntimeException When exception mode is enabled and the call fails
      */
     private function callWithException(callable $callback): mixed

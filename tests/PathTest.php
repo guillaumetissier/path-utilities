@@ -69,6 +69,9 @@ final class PathTest extends TestCase
         $this->assertSame(null === $expected ? null : str_replace('{tmp}', $this->tmpDir, $expected), $abs);
     }
 
+    /**
+     * @return array<string, array{string, bool, ?string, bool}>
+     */
     public static function dataAbsolutePath(): array
     {
         return [
@@ -95,6 +98,9 @@ final class PathTest extends TestCase
         $this->assertSame($expected, $path->size());
     }
 
+    /**
+     * @return array<string, array{string, bool, ?int, bool}>
+     */
     public static function dataSize(): array
     {
         return [
@@ -113,6 +119,9 @@ final class PathTest extends TestCase
         $this->assertSame($expected, (new Path($path))->filename());
     }
 
+    /**
+     * @return array<string, array{string, string}>
+     */
     public static function dataFilename(): array
     {
         return [
@@ -137,6 +146,9 @@ final class PathTest extends TestCase
         $this->assertSame($expected, null === $lowercase ? $path->extension() : $path->extension($lowercase));
     }
 
+    /**
+     * @return array<string, array{0: string, 1: string, 2?: bool}>
+     */
     public static function dataExtension(): array
     {
         return [
