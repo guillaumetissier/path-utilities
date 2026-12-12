@@ -57,13 +57,24 @@ final class Path
     }
 
     /**
-     * Returns the lowercased extension, or '' when there is none.
+     * Returns the extension, or '' when there is none.
+     *
+     * By default the extension is lowercased ('File.TXT' gives 'txt'), unlike
+     * basename() and filename(); pass false to keep its original case ('TXT').
      *
      * A leading dot does not start an extension: '.bashrc', '.' and '..' have none.
+     *
+     * @param bool $lowercase Whether to lowercase the extension
      */
-    public function extension(): string
+    public function extension(bool $lowercase = true): string
     {
-        return $this->hasExtension() ? strtolower(pathinfo($this->path, PATHINFO_EXTENSION)) : '';
+        if (!$this->hasExtension()) {
+            return '';
+        }
+
+        $extension = pathinfo($this->path, PATHINFO_EXTENSION);
+
+        return $lowercase ? strtolower($extension) : $extension;
     }
 
     /**

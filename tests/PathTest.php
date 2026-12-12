@@ -130,9 +130,11 @@ final class PathTest extends TestCase
     }
 
     #[DataProvider('dataExtension')]
-    public function testExtension(string $path, string $expected): void
+    public function testExtension(string $path, string $expected, ?bool $lowercase = null): void
     {
-        $this->assertSame($expected, (new Path($path))->extension());
+        $path = new Path($path);
+
+        $this->assertSame($expected, null === $lowercase ? $path->extension() : $path->extension($lowercase));
     }
 
     public static function dataExtension(): array
@@ -140,6 +142,10 @@ final class PathTest extends TestCase
         return [
             'simple file' => ['/a/file.txt', 'txt'],
             'uppercase extension' => ['/a/FILE.TXT', 'txt'],
+            'uppercase extension, lowercased explicitly' => ['/a/FILE.TXT', 'txt', true],
+            'uppercase extension, original case' => ['/a/FILE.TXT', 'TXT', false],
+            'mixed case extension, original case' => ['/a/photo.JpEg', 'JpEg', false],
+            'hidden file, original case' => ['/a/.Bashrc', '', false],
             'multiple extensions' => ['/a/archive.tar.gz', 'gz'],
             'no extension' => ['/a/README', ''],
             'trailing dot' => ['/a/file.', ''],
