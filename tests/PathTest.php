@@ -216,6 +216,61 @@ final class PathTest extends TestCase
         ];
     }
 
+    #[DataProvider('dataNormalize')]
+    public function testNormalize(string $os, string $path, bool $exceptionOnError, string $expected): void
+    {
+        // Normalisation follows the host operating system: each case only runs on its own.
+        if (('Windows' === $os) !== ('Windows' === PHP_OS_FAMILY)) {
+            $this->markTestSkipped("This case only applies on $os.");
+        }
+
+        $normalized = (new Path($path, $exceptionOnError))->normalize();
+
+        $this->assertSame($expected, (string) $normalized);
+
+        // The normalized path keeps the exception mode: it is never a regular file here, so size() fails.
+        if ($exceptionOnError) {
+            $this->expectException(\RuntimeException::class);
+        }
+
+        $this->assertNull($normalized->size());
+    }
+
+    /**
+     * @return array<string, array{string, string, bool, string}>
+     */
+    public static function dataNormalize(): array
+    {
+        return [
+            'current and parent references' => ['Unix', '/a/./b/../c//d', false, '/a/c/d'],
+            'current and parent references, exception mode' => ['Unix', '/a/./b/../c//d', true, '/a/c/d'],
+            'trailing slash' => ['Unix', '/a/b/', false, '/a/b'],
+            'repeated slashes' => ['Unix', '//a///b', false, '/a/b'],
+            'root' => ['Unix', '/', false, '/'],
+            'parent of root' => ['Unix', '/..', false, '/'],
+            'above root' => ['Unix', '/a/../../b', false, '/b'],
+            'relative' => ['Unix', 'a/b/..', false, 'a'],
+            'relative, leading current reference' => ['Unix', './a/./b', false, 'a/b'],
+            'relative, resolves to nothing' => ['Unix', 'a/..', false, '.'],
+            'current directory' => ['Unix', '.', false, '.'],
+            'relative, leading parent reference' => ['Unix', '../a', false, '../a'],
+            'relative, above start' => ['Unix', 'a/../../b', false, '../b'],
+            'relative, only parent references' => ['Unix', '../../', false, '../..'],
+            'backslash is not a separator' => ['Unix', 'a\\b/c/..', false, 'a\\b'],
+            'empty path' => ['Unix', '', false, ''],
+            'drive, current and parent references' => ['Windows', 'C:\\a\\.\\b\\..\\c', false, 'C:\\a\\c'],
+            'drive, slashes' => ['Windows', 'C:/a//b/', false, 'C:\\a\\b'],
+            'drive root' => ['Windows', 'C:\\', false, 'C:\\'],
+            'drive, above root' => ['Windows', 'C:\\..\\a', false, 'C:\\a'],
+            'drive-relative' => ['Windows', 'C:a\\..\\b', false, 'C:b'],
+            'UNC path' => ['Windows', '\\\\server\\share\\a\\..\\b', false, '\\\\server\\share\\b'],
+            'UNC root' => ['Windows', '\\\\server\\share\\..', false, '\\\\server\\share'],
+            'root of current drive' => ['Windows', '\\a\\..', false, '\\'],
+            'relative, above start, Windows' => ['Windows', 'a\\..\\..\\b', false, '..\\b'],
+            'empty path, Windows' => ['Windows', '', false, ''],
+        ];
+    }
+
     #[DataProvider('dataDirname')]
     public function testDirname(string $path, string $expected): void
     {
