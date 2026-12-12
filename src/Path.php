@@ -142,9 +142,111 @@ final class Path
         return new self(self::relativePath($this->path, (string) $base, self::isWindows()), $this->exceptionOnError);
     }
 
+    /**
+     * Appends segments to the path, with a single separator between them,
+     * without accessing the filesystem: Path::of('/a/')->join('b', '/c.txt')
+     * gives '/a/b/c.txt'.
+     *
+     * Every segment is appended, even an absolute one, and empty segments are
+     * ignored. '.' and '..' are kept: call normalize() to resolve them. On
+     * Windows, the separator added is '\', and a drive alone stays drive-relative
+     * (Path::of('C:')->join('a') gives 'C:a').
+     */
+    public function join(self|string ...$segments): self
+    {
+        return new self(
+            self::joinPaths($this->path, array_values(array_map('strval', $segments)), self::isWindows()),
+            $this->exceptionOnError
+        );
+    }
+
+    /**
+     * Returns the path with its extension replaced, added, or removed when $extension
+     * is '': Path::of('/a/report.txt')->withExtension('md') gives '/a/report.md'.
+     *
+     * A leading dot in $extension is ignored ('.md' and 'md' are the same). Only the
+     * last extension is replaced ('archive.tar.gz' with 'bz2' gives 'archive.tar.bz2'),
+     * and a hidden file has no extension to replace ('.bashrc' with 'bak' gives
+     * '.bashrc.bak'). Trailing separators are removed.
+     *
+     * @throws \InvalidArgumentException When the path has no file name ('', '/', '.' or '..')
+     *                                   or the extension contains a separator
+     */
+    public function withExtension(string $extension): self
+    {
+        return new self(self::replaceExtension($this->path, $extension, self::isWindows()), $this->exceptionOnError);
+    }
+
     private static function isWindows(): bool
     {
         return '\\' === DIRECTORY_SEPARATOR;
+    }
+
+    /**
+     * @param list<string> $segments
+     */
+    private static function joinPaths(string $path, array $segments, bool $windows): string
+    {
+        $separators = $windows ? '/\\' : '/';
+
+        foreach ($segments as $segment) {
+            if ('' === $segment) {
+                continue;
+            }
+
+            if ('' === $path) {
+                $path = $segment;
+            } elseif ($windows && 1 === preg_match('/^[A-Za-z]:$/', $path)) {
+                // 'C:' followed by 'a' is 'C:a', relative to the current directory of drive C:.
+                $path .= ltrim($segment, $separators);
+            } elseif (str_contains($separators, substr($path, -1))) {
+                $path .= ltrim($segment, $separators);
+            } else {
+                $path .= ($windows ? '\\' : '/').ltrim($segment, $separators);
+            }
+        }
+
+        return $path;
+    }
+
+    private static function replaceExtension(string $path, string $extension, bool $windows): string
+    {
+        $separators = $windows ? '/\\' : '/';
+
+        if (str_starts_with($extension, '.')) {
+            $extension = substr($extension, 1);
+        }
+
+        if ('' !== $extension && false !== strpbrk($extension, $separators)) {
+            throw new \InvalidArgumentException(sprintf('The extension "%s" contains a separator.', $extension));
+        }
+
+        $path = rtrim($path, $separators);
+        $lastSeparator = -1;
+        foreach (str_split($separators) as $separator) {
+            $position = strrpos($path, $separator);
+            if (false !== $position && $position > $lastSeparator) {
+                $lastSeparator = $position;
+            }
+        }
+        $basename = substr($path, $lastSeparator + 1);
+
+        if ($windows && -1 === $lastSeparator && 1 === preg_match('/^[A-Za-z]:/', $basename)) {
+            // 'C:report.txt': the file name follows the drive letter.
+            $basename = substr($basename, 2);
+        }
+
+        if (in_array($basename, ['', '.', '..'], true)) {
+            throw new \InvalidArgumentException(sprintf('The path "%s" has no file name to give an extension to.', $path));
+        }
+
+        // As in extension(), a leading dot does not start an extension.
+        $dot = strrpos($basename, '.');
+        if (false !== $dot && '' !== ltrim(substr($basename, 0, $dot), '.')) {
+            $path = substr($path, 0, strlen($path) - strlen($basename) + $dot);
+        }
+
+        return '' === $extension ? $path : $path.'.'.$extension;
     }
 
     private static function isAbsolutePath(string $path, bool $windows): bool

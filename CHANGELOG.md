@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-12-13
+
+### Added
+- `Path::join(...$segments)`: appends path or string segments with a single separator between them, without
+  accessing the filesystem (`Path::of('/a/')->join('b', '/c.txt')` gives `/a/b/c.txt`); `.` and `..` are kept
+- `Path::withExtension($extension)`: replaces, adds or (with `''`) removes the last extension
+  (`/a/report.txt` with `md` gives `/a/report.md`); throws an `InvalidArgumentException` when the path has no
+  file name or the extension contains a separator
+
 ## [1.4.0] - 2026-12-13
 
 ### Added
