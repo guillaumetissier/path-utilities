@@ -58,8 +58,9 @@ final class Path
     /**
      * Returns the absolute canonical path.
      *
-     * Returns null if the path does not exist or cannot be resolved,
+     * Returns null if the path is empty, does not exist or cannot be resolved,
      * or throws a RuntimeException in that case when exception mode is enabled.
+     * An empty path is not resolved to the current working directory.
      *
      * @return string|null Absolute path or null on failure
      *
@@ -67,7 +68,8 @@ final class Path
      */
     public function absolutePath(): ?string
     {
-        return $this->callWithException(fn () => realpath($this->path));
+        // realpath('') returns the current working directory: treat it as a failure.
+        return $this->callWithException(fn () => '' === $this->path ? false : realpath($this->path));
     }
 
     public function exists(): bool

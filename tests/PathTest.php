@@ -57,27 +57,29 @@ final class PathTest extends TestCase
     }
 
     #[DataProvider('dataAbsolutePath')]
-    public function testAbsolutePath(string $relativePath, bool $exceptionOnError, ?string $expected, bool $expectException): void
+    public function testAbsolutePath(string $path, bool $exceptionOnError, ?string $expected, bool $expectException): void
     {
-        $path = new Path($this->tmpDir.$relativePath, $exceptionOnError);
+        $path = new Path(str_replace('{tmp}', $this->tmpDir, $path), $exceptionOnError);
 
         if ($expectException) {
             $this->expectException(\RuntimeException::class);
         }
 
         $abs = $path->absolutePath();
-        $this->assertSame(null === $expected ? null : $this->tmpDir.$expected, $abs);
+        $this->assertSame(null === $expected ? null : str_replace('{tmp}', $this->tmpDir, $expected), $abs);
     }
 
     public static function dataAbsolutePath(): array
     {
         return [
-            'resolvable path' => ['/../path_test/file.txt', false, '/file.txt', false],
-            'resolvable path, exception mode' => ['/../path_test/file.txt', true, '/file.txt', false],
-            'missing path' => ['/missing.txt', false, null, false],
-            'missing path, exception mode' => ['/missing.txt', true, null, true],
-            'path with null byte' => ["/file\0.txt", false, null, false],
-            'path with null byte, exception mode' => ["/file\0.txt", true, null, true],
+            'resolvable path' => ['{tmp}/../path_test/file.txt', false, '{tmp}/file.txt', false],
+            'resolvable path, exception mode' => ['{tmp}/../path_test/file.txt', true, '{tmp}/file.txt', false],
+            'missing path' => ['{tmp}/missing.txt', false, null, false],
+            'missing path, exception mode' => ['{tmp}/missing.txt', true, null, true],
+            'path with null byte' => ["{tmp}/file\0.txt", false, null, false],
+            'path with null byte, exception mode' => ["{tmp}/file\0.txt", true, null, true],
+            'empty path' => ['', false, null, false],
+            'empty path, exception mode' => ['', true, null, true],
         ];
     }
 
