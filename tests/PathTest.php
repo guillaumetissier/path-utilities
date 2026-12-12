@@ -53,6 +53,108 @@ final class PathTest extends TestCase
         return $path;
     }
 
+    #[DataProvider('dataOf')]
+    public function testOf(string $path, ?bool $exceptionOnError, ?int $expectedSize, bool $expectException): void
+    {
+        $path = $this->resolve($path);
+        $instance = null === $exceptionOnError ? Path::of($path) : Path::of($path, $exceptionOnError);
+
+        $this->assertSame($path, (string) $instance);
+
+        // The exception mode is applied: size() fails on a missing path.
+        if ($expectException) {
+            $this->expectException(\RuntimeException::class);
+        }
+
+        $this->assertSame($expectedSize, $instance->size());
+    }
+
+    /**
+     * @return array<string, array{string, ?bool, ?int, bool}>
+     */
+    public static function dataOf(): array
+    {
+        return [
+            'file' => ['{tmp}/file.txt', null, 5, false],
+            'missing path, default mode' => ['{tmp}/missing.txt', null, null, false],
+            'missing path, exception mode disabled' => ['{tmp}/missing.txt', false, null, false],
+            'missing path, exception mode' => ['{tmp}/missing.txt', true, null, true],
+            'empty path' => ['', null, null, false],
+        ];
+    }
+
+    #[DataProvider('dataCwd')]
+    public function testCwd(?bool $exceptionOnError, bool $deleteCwd, bool $expectException): void
+    {
+        $originalCwd = (string) getcwd();
+
+        try {
+            if ($deleteCwd) {
+                if ('Windows' === PHP_OS_FAMILY) {
+                    $this->markTestSkipped('The current working directory cannot be deleted on Windows.');
+                }
+                mkdir($this->tmpDir.'/deleted');
+                chdir($this->tmpDir.'/deleted');
+                rmdir($this->tmpDir.'/deleted');
+                $this->expectException(\RuntimeException::class);
+            }
+
+            $cwd = null === $exceptionOnError ? Path::cwd() : Path::cwd($exceptionOnError);
+
+            $this->assertSame($originalCwd, (string) $cwd);
+
+            // The exception mode is applied: size() fails on a directory.
+            if ($expectException) {
+                $this->expectException(\RuntimeException::class);
+            }
+
+            $this->assertNull($cwd->size());
+        } finally {
+            chdir($originalCwd);
+        }
+    }
+
+    /**
+     * @return array<string, array{?bool, bool, bool}>
+     */
+    public static function dataCwd(): array
+    {
+        return [
+            'default mode' => [null, false, false],
+            'exception mode disabled' => [false, false, false],
+            'exception mode' => [true, false, true],
+            'deleted working directory' => [null, true, true],
+        ];
+    }
+
+    #[DataProvider('dataTempDir')]
+    public function testTempDir(?bool $exceptionOnError, bool $expectException): void
+    {
+        $tempDir = null === $exceptionOnError ? Path::tempDir() : Path::tempDir($exceptionOnError);
+
+        $this->assertSame(sys_get_temp_dir(), (string) $tempDir);
+        $this->assertTrue($tempDir->isDir());
+
+        // The exception mode is applied: size() fails on a directory.
+        if ($expectException) {
+            $this->expectException(\RuntimeException::class);
+        }
+
+        $this->assertNull($tempDir->size());
+    }
+
+    /**
+     * @return array<string, array{?bool, bool}>
+     */
+    public static function dataTempDir(): array
+    {
+        return [
+            'default mode' => [null, false],
+            'exception mode disabled' => [false, false],
+            'exception mode' => [true, true],
+        ];
+    }
+
     #[DataProvider('dataWithExceptionOnError')]
     public function testWithExceptionOnError(?bool $exceptionOnError, bool $expectException): void
     {

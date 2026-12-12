@@ -5,9 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.2.0] - 2026-12-13
 
 ### Added
+- Named constructors `Path::of($path)`, `Path::cwd()` and `Path::tempDir()`, each with the optional
+  `$exceptionOnError` argument of the constructor; `Path::cwd()` throws a `RuntimeException` when the current
+  working directory cannot be determined
 - GitHub Actions workflow: PHPUnit on PHP 8.1 to 8.5 (plus lowest dependencies on PHP 8.1), PHPStan and PHP CS Fixer
 - PHPStan (level max) as a development dependency, with a `composer phpstan` script; type annotations added so that
   the analysis passes
