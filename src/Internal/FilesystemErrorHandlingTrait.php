@@ -15,9 +15,11 @@ trait FilesystemErrorHandlingTrait
      * Executes a filesystem call and optionally converts PHP warnings into exceptions.
      *
      * When exception mode is disabled, returns null on failure.
-     * When enabled, PHP warnings are converted into RuntimeException.
+     * When enabled, PHP warnings are converted into RuntimeException, and a
+     * failure reported only by a `false` return value (e.g. realpath() on a
+     * missing path, which emits no warning) throws a RuntimeException too.
      *
-     * @throws \RuntimeException When exception mode is enabled and a warning occurs
+     * @throws \RuntimeException When exception mode is enabled and the call fails
      */
     private function callWithException(callable $callback): mixed
     {
@@ -33,9 +35,15 @@ trait FilesystemErrorHandlingTrait
         );
 
         try {
-            return $callback();
+            $ret = $callback();
         } finally {
             restore_error_handler();
         }
+
+        if (false === $ret) {
+            throw new \RuntimeException('Filesystem operation failed.');
+        }
+
+        return $ret;
     }
 }

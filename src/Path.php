@@ -58,9 +58,12 @@ final class Path
     /**
      * Returns the absolute canonical path.
      *
-     * Returns null if the path does not exist or cannot be resolved.
+     * Returns null if the path does not exist or cannot be resolved,
+     * or throws a RuntimeException in that case when exception mode is enabled.
      *
      * @return string|null Absolute path or null on failure
+     *
+     * @throws \RuntimeException When exception mode is enabled and the path cannot be resolved
      */
     public function absolutePath(): ?string
     {
