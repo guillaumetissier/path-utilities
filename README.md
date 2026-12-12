@@ -32,6 +32,9 @@ echo $path->dirname();   // /path/to
 // Parent directory
 $parent = $path->parent();
 
+// Lexical normalisation (no filesystem access)
+echo Path::of('/path/./to/../file.txt')->normalize(); // /path/file.txt
+
 // Check existence and type
 if ($path->exists() && $path->isFile()) {
     echo "File exists!";
@@ -55,7 +58,7 @@ echo $times->modification()->format('Y-m-d H:i:s');
 ## Features
 
 * Named constructors (`Path::of`, `Path::cwd`, `Path::tempDir`)
-* Path utilities (`basename`, `dirname`, `filename`, `extension`, `parent`)
+* Path utilities (`basename`, `dirname`, `filename`, `extension`, `parent`, `normalize`)
 * File existence and type checks (`isFile`, `isDir`, `isLink`)
 * File size
 * Permissions handling via `PathPermissions`
@@ -89,7 +92,14 @@ echo $path->basename(); // C:\dir\file.txt
 ```
 
 These methods do not normalise the path either (`.`, `..`, repeated separators):
-use `absolutePath()` to resolve an existing path.
+use `normalize()` to resolve them without accessing the filesystem, following the same
+operating system rules, or `absolutePath()` to resolve an existing path (symbolic links included).
+
+```php
+echo Path::of('/a/./b/../c//d/')->normalize(); // /a/c/d
+echo Path::of('a/../../b')->normalize();       // ../b
+echo Path::of('/..')->normalize();             // /
+```
 
 ---
 

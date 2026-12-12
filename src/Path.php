@@ -77,6 +77,77 @@ final class Path
         return new self(dirname($this->path), $this->exceptionOnError);
     }
 
+    /**
+     * Returns the path with '.', '..' and repeated or trailing separators resolved,
+     * without accessing the filesystem: the path does not need to exist, and
+     * symbolic links are not followed (unlike absolutePath()).
+     *
+     * Like dirname() and basename(), it follows the rules of the host operating
+     * system. On Linux or macOS, only '/' is a separator. On Windows, '/' and '\'
+     * are separators, drive letters ('C:') and UNC paths ('\\server\share') are
+     * kept as a prefix, and the result uses '\'.
+     *
+     * '..' cannot go above the root of an absolute path ('/..' gives '/'), and is
+     * kept at the start of a relative one ('a/../../b' gives '../b'). A relative
+     * path that resolves to nothing gives '.', and an empty path stays empty.
+     *
+     * Examples on Linux: '/a/./b/../c//d' gives '/a/c/d', 'a/b/' gives 'a/b'.
+     */
+    public function normalize(): self
+    {
+        return new self(self::normalizePath($this->path, '\\' === DIRECTORY_SEPARATOR), $this->exceptionOnError);
+    }
+
+    private static function normalizePath(string $path, bool $windows): string
+    {
+        if ('' === $path) {
+            return '';
+        }
+
+        $separator = $windows ? '\\' : '/';
+        $prefix = '';
+
+        if ($windows) {
+            $path = str_replace('/', '\\', $path);
+
+            if (1 === preg_match('/^\\\\\\\\[^\\\\]+\\\\[^\\\\]+/', $path, $matches)) {
+                // UNC path: '\\server\share' is the root.
+                $prefix = $matches[0];
+                $path = '\\'.substr($path, strlen($prefix));
+            } elseif (1 === preg_match('/^[A-Za-z]:/', $path)) {
+                // Drive letter, followed by an absolute ('C:\a') or a drive-relative ('C:a') path.
+                $prefix = substr($path, 0, 2);
+                $path = substr($path, 2);
+            }
+        }
+
+        $absolute = str_starts_with($path, $separator);
+        $segments = [];
+
+        foreach (explode($separator, $path) as $segment) {
+            if ('' === $segment || '.' === $segment) {
+                continue;
+            }
+
+            if ('..' !== $segment) {
+                $segments[] = $segment;
+            } elseif ([] !== $segments && '..' !== end($segments)) {
+                array_pop($segments);
+            } elseif (!$absolute) {
+                $segments[] = '..';
+            }
+        }
+
+        $body = implode($separator, $segments);
+
+        if ($absolute) {
+            // A UNC root has no trailing separator; '/' and 'C:\' keep theirs.
+            return str_starts_with($prefix, '\\\\') && '' === $body ? $prefix : $prefix.$separator.$body;
+        }
+
+        return $prefix.('' === $body && '' === $prefix ? '.' : $body);
+    }
+
     public function dirname(): string
     {
         return pathinfo($this->path, PATHINFO_DIRNAME);
