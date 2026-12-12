@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- Documented, in the README and the `Path` class docblock, that path parsing (`dirname()`,
+  `basename()`, `filename()`, `extension()`, `parent()`) follows the rules of the host
+  operating system: `\`, drive letters and UNC paths are only recognised on Windows.
+
 ## [1.1.1] - 2026-12-12
 
 ### Fixed
