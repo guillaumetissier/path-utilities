@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- GitHub Actions workflow: PHPUnit on PHP 8.1 to 8.5 (plus lowest dependencies on PHP 8.1), PHPStan and PHP CS Fixer
+- PHPStan (level max) as a development dependency, with a `composer phpstan` script; type annotations added so that
+  the analysis passes
+
 ### Changed
 - Documented, in the README and the `Path` class docblock, that path parsing (`dirname()`,
   `basename()`, `filename()`, `extension()`, `parent()`) follows the rules of the host
