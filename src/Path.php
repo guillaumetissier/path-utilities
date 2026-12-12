@@ -15,6 +15,12 @@ use Guillaumetissier\PathUtilities\Internal\FilesystemErrorHandlingTrait;
  * By default, filesystem errors are silenced and methods return `null`
  * on failure. When exception mode is enabled, filesystem warnings are
  * converted to RuntimeException.
+ *
+ * dirname(), basename(), filename(), extension() and parent() only parse the
+ * path string, with PHP's dirname() and pathinfo(), and follow the rules of
+ * the host operating system: '\' is a separator (and drive letters and UNC
+ * paths are recognised) on Windows only. On Linux or macOS, 'C:\dir\file.txt'
+ * has the dirname '.' and is its own basename.
  */
 final class Path
 {

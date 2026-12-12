@@ -58,6 +58,35 @@ echo $times->modification()->format('Y-m-d H:i:s');
 
 ---
 
+## Path parsing and the operating system
+
+`dirname()`, `basename()`, `filename()`, `extension()` and `parent()` work on the path
+string only, with PHP's own `dirname()` and `pathinfo()`. They follow the rules of the
+operating system PHP runs on:
+
+* On Windows, both `/` and `\` are separators, and drive letters (`C:\`) and UNC paths
+  (`\\server\share`) are recognised.
+* On Linux and macOS, only `/` is a separator: `\` is a legal character in a file name.
+
+The same Windows-style path is therefore parsed differently depending on the host:
+
+```php
+$path = new Path('C:\dir\file.txt');
+
+// On Windows
+echo $path->dirname();  // C:\dir
+echo $path->basename(); // file.txt
+
+// On Linux or macOS
+echo $path->dirname();  // .
+echo $path->basename(); // C:\dir\file.txt
+```
+
+These methods do not normalise the path either (`.`, `..`, repeated separators):
+use `absolutePath()` to resolve an existing path.
+
+---
+
 ## Requirements
 
 * PHP 8.1 or higher
