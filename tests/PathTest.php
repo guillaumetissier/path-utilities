@@ -107,6 +107,51 @@ final class PathTest extends TestCase
         ];
     }
 
+    #[DataProvider('dataFilename')]
+    public function testFilename(string $path, string $expected): void
+    {
+        $this->assertSame($expected, (new Path($path))->filename());
+    }
+
+    public static function dataFilename(): array
+    {
+        return [
+            'simple file' => ['/a/file.txt', 'file'],
+            'multiple extensions' => ['/a/archive.tar.gz', 'archive.tar'],
+            'no extension' => ['/a/README', 'README'],
+            'trailing dot' => ['/a/file.', 'file'],
+            'hidden file' => ['/a/.bashrc', '.bashrc'],
+            'hidden file, relative' => ['.bashrc', '.bashrc'],
+            'hidden file with extension' => ['/a/.bashrc.bak', '.bashrc'],
+            'current directory' => ['.', '.'],
+            'parent directory' => ['..', '..'],
+            'empty path' => ['', ''],
+        ];
+    }
+
+    #[DataProvider('dataExtension')]
+    public function testExtension(string $path, string $expected): void
+    {
+        $this->assertSame($expected, (new Path($path))->extension());
+    }
+
+    public static function dataExtension(): array
+    {
+        return [
+            'simple file' => ['/a/file.txt', 'txt'],
+            'uppercase extension' => ['/a/FILE.TXT', 'txt'],
+            'multiple extensions' => ['/a/archive.tar.gz', 'gz'],
+            'no extension' => ['/a/README', ''],
+            'trailing dot' => ['/a/file.', ''],
+            'hidden file' => ['/a/.bashrc', ''],
+            'hidden file, relative' => ['.bashrc', ''],
+            'hidden file with extension' => ['/a/.bashrc.bak', 'bak'],
+            'current directory' => ['.', ''],
+            'parent directory' => ['..', ''],
+            'empty path' => ['', ''],
+        ];
+    }
+
     public function testParent(): void
     {
         $path = new Path($this->tmpDir.'/file.txt');
