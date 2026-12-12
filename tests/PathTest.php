@@ -7,6 +7,7 @@ namespace Guillaumetissier\PathUtilities\Tests;
 use Guillaumetissier\PathUtilities\Path;
 use Guillaumetissier\PathUtilities\PathPermissions;
 use Guillaumetissier\PathUtilities\PathTimes;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class PathTest extends TestCase
@@ -55,14 +56,27 @@ final class PathTest extends TestCase
         $this->assertSame('', $path->extension());
     }
 
-    public function testAbsolutePath(): void
+    #[DataProvider('dataAbsolutePath')]
+    public function testAbsolutePath(string $relativePath, bool $exceptionOnError, ?string $expected, bool $expectException): void
     {
-        $path = new Path($this->tmpDir.'/../path_test/file.txt');
+        $path = new Path($this->tmpDir.$relativePath, $exceptionOnError);
+
+        if ($expectException) {
+            $this->expectException(\RuntimeException::class);
+        }
 
         $abs = $path->absolutePath();
-        $this->assertIsString($abs);
-        $this->assertSame($this->tmpDir.'/file.txt', $abs);
-        $this->assertFileExists($abs);
+        $this->assertSame(null === $expected ? null : $this->tmpDir.$expected, $abs);
+    }
+
+    public static function dataAbsolutePath(): array
+    {
+        return [
+            'resolvable path' => ['/../path_test/file.txt', false, '/file.txt', false],
+            'resolvable path, exception mode' => ['/../path_test/file.txt', true, '/file.txt', false],
+            'missing path' => ['/missing.txt', false, null, false],
+            'missing path, exception mode' => ['/missing.txt', true, null, true],
+        ];
     }
 
     public function testParent(): void
