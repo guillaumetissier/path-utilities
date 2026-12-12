@@ -16,7 +16,7 @@ composer.lock
 
 # PHPUnit
 phpunit.xml
-phpunit.xml.dist
+.phpunit.cache/
 /tests/_output/
 
 # OS generated files

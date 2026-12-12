@@ -11,14 +11,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GitHub Actions workflow: PHPUnit on PHP 8.1 to 8.5 (plus lowest dependencies on PHP 8.1), PHPStan and PHP CS Fixer
 - PHPStan (level max) as a development dependency, with a `composer phpstan` script; type annotations added so that
   the analysis passes
+- `phpunit.xml.dist` (versioned, no longer ignored): fails on warnings and risky tests; `composer test` uses it
+- `.gitattributes`: tests, CI and tooling files are no longer shipped in the Composer package
 
 ### Changed
+- Removed the `version` field from `composer.json`: Packagist takes the version from the Git tags
 - Tests rewritten to one `test<Method>` per public method, each with its `data<Method>` data provider; the
   exception mode and missing paths are now data provider cases, and symbolic links are covered
   (skipped where they cannot be created)
 - Documented, in the README and the `Path` class docblock, that path parsing (`dirname()`,
   `basename()`, `filename()`, `extension()`, `parent()`) follows the rules of the host
   operating system: `\`, drive letters and UNC paths are only recognised on Windows.
+
+### Fixed
+- Unbalanced code fence in the installation section of the README
 
 ## [1.1.1] - 2026-12-12
 

@@ -8,7 +8,7 @@ Install via Composer:
 
 ```bash
 composer require guillaumetissier/path-utilities
-````
+```
 
 ---
 
