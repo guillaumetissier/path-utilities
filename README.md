@@ -40,6 +40,11 @@ var_dump($path->isAbsolute());                     // bool(true)
 var_dump($path->isRelative());                     // bool(false)
 echo Path::of('/a/b/c')->relativeTo('/a/d');       // ../b/c
 
+// Building paths (no filesystem access)
+echo Path::of('/var/www/')->join('site', 'index.php'); // /var/www/site/index.php
+echo $path->withExtension('md');                       // /path/to/file.md
+echo $path->withExtension('');                         // /path/to/file
+
 // Check existence and type
 if ($path->exists() && $path->isFile()) {
     echo "File exists!";
@@ -63,7 +68,7 @@ echo $times->modification()->format('Y-m-d H:i:s');
 ## Features
 
 * Named constructors (`Path::of`, `Path::cwd`, `Path::tempDir`)
-* Path utilities (`basename`, `dirname`, `filename`, `extension`, `parent`, `normalize`, `isAbsolute`, `isRelative`, `relativeTo`)
+* Path utilities (`basename`, `dirname`, `filename`, `extension`, `parent`, `normalize`, `isAbsolute`, `isRelative`, `relativeTo`, `join`, `withExtension`)
 * File existence and type checks (`isFile`, `isDir`, `isLink`)
 * File size
 * Permissions handling via `PathPermissions`

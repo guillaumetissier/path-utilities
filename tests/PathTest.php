@@ -393,6 +393,114 @@ final class PathTest extends TestCase
         ];
     }
 
+    /**
+     * @param list<Path|string> $segments
+     */
+    #[DataProvider('dataJoin')]
+    public function testJoin(string $os, string $path, array $segments, bool $exceptionOnError, string $expected): void
+    {
+        if (('Windows' === $os) !== ('Windows' === PHP_OS_FAMILY)) {
+            $this->markTestSkipped("This case only applies on $os.");
+        }
+
+        $joined = (new Path($path, $exceptionOnError))->join(...$segments);
+
+        $this->assertSame($expected, (string) $joined);
+
+        // The result keeps the exception mode of the path: it does not exist here, so size() fails.
+        if ($exceptionOnError) {
+            $this->expectException(\RuntimeException::class);
+        }
+
+        $this->assertNull($joined->size());
+    }
+
+    /**
+     * @return array<string, array{string, string, list<Path|string>, bool, string}>
+     */
+    public static function dataJoin(): array
+    {
+        return [
+            'one segment' => ['Unix', '/a', ['b'], false, '/a/b'],
+            'one segment, exception mode' => ['Unix', '/a', ['b'], true, '/a/b'],
+            'several segments' => ['Unix', '/a', ['b', 'c', 'd.txt'], false, '/a/b/c/d.txt'],
+            'Path segment' => ['Unix', '/a', [new Path('b/c')], false, '/a/b/c'],
+            'separators between segments' => ['Unix', '/a/', ['/b/', 'c'], false, '/a/b/c'],
+            'absolute segment is appended' => ['Unix', '/a', ['/b'], false, '/a/b'],
+            'root' => ['Unix', '/', ['a'], false, '/a'],
+            'relative path' => ['Unix', 'a', ['b'], false, 'a/b'],
+            'empty path' => ['Unix', '', ['a', 'b'], false, 'a/b'],
+            'empty segments are ignored' => ['Unix', '/a', ['', 'b', ''], false, '/a/b'],
+            'no segment' => ['Unix', '/a/', [], false, '/a/'],
+            'parent references are kept' => ['Unix', '/a', ['..', 'b'], false, '/a/../b'],
+            'backslash is not a separator' => ['Unix', 'a\\', ['b'], false, 'a\\/b'],
+            'drive' => ['Windows', 'C:\\a', ['b', 'c.txt'], false, 'C:\\a\\b\\c.txt'],
+            'drive root' => ['Windows', 'C:\\', ['a'], false, 'C:\\a'],
+            'slashes and backslashes' => ['Windows', 'C:/a/', ['\\b\\', '/c'], false, 'C:/a/b\\c'],
+            'drive alone stays drive-relative' => ['Windows', 'C:', ['a'], false, 'C:a'],
+            'UNC path' => ['Windows', '\\\\server\\share', ['a'], false, '\\\\server\\share\\a'],
+        ];
+    }
+
+    #[DataProvider('dataWithExtension')]
+    public function testWithExtension(string $os, string $path, string $extension, bool $exceptionOnError, ?string $expected): void
+    {
+        if (('Windows' === $os) !== ('Windows' === PHP_OS_FAMILY)) {
+            $this->markTestSkipped("This case only applies on $os.");
+        }
+
+        if (null === $expected) {
+            $this->expectException(\InvalidArgumentException::class);
+        }
+
+        $result = (new Path($path, $exceptionOnError))->withExtension($extension);
+
+        $this->assertSame($expected, (string) $result);
+
+        // The result keeps the exception mode of the path: it does not exist here, so size() fails.
+        if ($exceptionOnError) {
+            $this->expectException(\RuntimeException::class);
+        }
+
+        $this->assertNull($result->size());
+    }
+
+    /**
+     * @return array<string, array{string, string, string, bool, ?string}>
+     */
+    public static function dataWithExtension(): array
+    {
+        return [
+            'replace' => ['Unix', '/a/report.txt', 'md', false, '/a/report.md'],
+            'replace, exception mode' => ['Unix', '/a/report.txt', 'md', true, '/a/report.md'],
+            'leading dot is ignored' => ['Unix', '/a/report.txt', '.md', false, '/a/report.md'],
+            'add' => ['Unix', '/a/README', 'md', false, '/a/README.md'],
+            'remove' => ['Unix', '/a/report.txt', '', false, '/a/report'],
+            'remove, no extension' => ['Unix', '/a/README', '', false, '/a/README'],
+            'only the last extension' => ['Unix', '/a/archive.tar.gz', 'bz2', false, '/a/archive.tar.bz2'],
+            'case is kept' => ['Unix', '/a/photo.jpeg', 'JPG', false, '/a/photo.JPG'],
+            'trailing dot' => ['Unix', '/a/file.', 'txt', false, '/a/file.txt'],
+            'hidden file' => ['Unix', '/a/.bashrc', 'bak', false, '/a/.bashrc.bak'],
+            'hidden file with extension' => ['Unix', '/a/.bashrc.bak', 'old', false, '/a/.bashrc.old'],
+            'dot in a directory name' => ['Unix', '/a.d/file', 'txt', false, '/a.d/file.txt'],
+            'trailing separator' => ['Unix', '/a/dir/', 'd', false, '/a/dir.d'],
+            'relative file' => ['Unix', 'file.txt', 'md', false, 'file.md'],
+            'backslash is not a separator' => ['Unix', 'a\\b.txt', 'md', false, 'a\\b.md'],
+            'empty path' => ['Unix', '', 'md', false, null],
+            'root' => ['Unix', '/', 'md', false, null],
+            'current directory' => ['Unix', '.', 'md', false, null],
+            'parent directory' => ['Unix', '/a/..', 'md', false, null],
+            'separator in extension' => ['Unix', '/a/report.txt', 'b/md', false, null],
+            'drive' => ['Windows', 'C:\\a\\report.txt', 'md', false, 'C:\\a\\report.md'],
+            'slashes' => ['Windows', 'C:/a.d/report', 'md', false, 'C:/a.d/report.md'],
+            'drive-relative' => ['Windows', 'C:report.txt', 'md', false, 'C:report.md'],
+            'root of current drive' => ['Windows', '\\report.txt', 'md', false, '\\report.md'],
+            'drive root' => ['Windows', 'C:\\', 'md', false, null],
+            'drive alone' => ['Windows', 'C:', 'md', false, null],
+            'backslash in extension' => ['Windows', 'C:\\a.txt', 'b\\md', false, null],
+        ];
+    }
+
     #[DataProvider('dataDirname')]
     public function testDirname(string $path, string $expected): void
     {
