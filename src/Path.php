@@ -96,13 +96,20 @@ final class Path
      * Returns the file size in bytes.
      *
      * Returns null if the path does not exist, is not a file,
-     * or the size cannot be determined.
+     * or the size cannot be determined, or throws a RuntimeException in
+     * that case when exception mode is enabled.
      *
      * @return int|null File size in bytes or null on failure
+     *
+     * @throws \RuntimeException When exception mode is enabled and the size cannot be determined
      */
     public function size(): ?int
     {
-        return $this->callWithException(fn () => filesize($this->path));
+        // filesize() also succeeds on directories (e.g. 4096): only regular files have a size here.
+        // A missing path still goes through filesize(), so its warning reaches exception mode.
+        return $this->callWithException(
+            fn () => file_exists($this->path) && !is_file($this->path) ? false : filesize($this->path)
+        );
     }
 
     public function __toString(): string

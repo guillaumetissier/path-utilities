@@ -3,7 +3,7 @@
   "description": "Simple PHP Path utility classes for files and directories.",
   "type": "library",
   "license": "MIT",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "minimum-stability": "stable",
   "prefer-stable": true,
   "authors": [
