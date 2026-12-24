@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- Security: `SECURITY.md` (1.x supported, private reporting through GitHub), Dependabot updates for the Composer
+  dependencies and the GitHub Actions, and a `composer audit` step in CI. The actions are pinned to commit hashes, with
+  `actions/checkout` 7 instead of 4.
+
 ## [1.5.0] - 2026-12-13
 
 ### Added
